@@ -8,6 +8,7 @@
 	+ int
 		- id
 		- active
+		- rank
 		- fromid
 		- toid
 	+ float
@@ -63,14 +64,25 @@ class Wires extends Model
 		return $this->deactivate($w);
 	}
 	
-	public function create_wire($fromid, $toid)
+	public function create_wire($fromid, $toid, $rank = NULL)
 	{
 		$dt = date("Y-m-d H:i:s");
 // 		$arr["created"] = "'".$dt."'";
 // 		$arr["modified"] = "'".$dt."'";
 		$arr["fromid"] = $fromid;
 		$arr["toid"] = $toid;
+		if($rank !== NULL && $rank !== '')
+			$arr["rank"] = intval($rank);
 		return $this->insert($arr);
+	}
+
+	// update the rank of an existing wire
+	// (ordering of a child relative to its siblings under a specific parent)
+	public function update_rank($id, $rank)
+	{
+		$arr = array();
+		$arr["rank"] = ($rank !== NULL && $rank !== '') ? intval($rank) : 'null';
+		return $this->update($id, $arr);
 	}
 }
 

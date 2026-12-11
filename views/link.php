@@ -128,36 +128,29 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 				}
 
 				function loadFullListDemo(offset, accumulated){
-					let url = search_url + '?demo-full-list&reference=' + encodeURIComponent(reference) + '&offset=' + offset + '&limit=' + PAGE_SIZE;
+					// demo-full-list=2: fetch every matching row in one unbounded
+					// request (limit=0, no pagination) instead of paginating by
+					// PAGE_SIZE; either way the rows are rendered the same paced
+					// way below, so this only changes how many requests it takes
+					// to pull everything from the database.
+					let fetch_all_at_once = demo_full_list == 2;
+					let limit = fetch_all_at_once ? 0 : PAGE_SIZE;
+					let url = search_url + '?demo-full-list&reference=' + encodeURIComponent(reference) + '&offset=' + offset + '&limit=' + limit;
 					fetch(url)
 						.then(res => res.json())
 						.then(items => {
-							console.log('loading ' + (offset + 1) + ' - ' + (offset + PAGE_SIZE));
+							console.log('loading ' + (offset + 1) + ' - ' + (offset + items.length));
 							accumulated = accumulated.concat(items);
 							beforeAppendPage();
-
-							if(demo_full_list == 2){
-								// demo-full-list=2: skip the pacing entirely and
-								// append the whole page in one go, to show how
-								// that behaves compared to appendChunkPaced
-								for(let item of items)
-									appendItem(item);
-								if(items.length === PAGE_SIZE)
-									loadFullListDemo(offset + PAGE_SIZE, accumulated);
-								else if(loading_indicator){
-									console.log('full list loaded');
-									loading_indicator.hidden = true;
-								}
-								return;
-							}
 
 							// append in small paced chunks so each insertion
 							// lands on its own animation frame, instead of
 							// blocking the main thread with a whole page at once
-							let chunk_size = 10;
+							let chunk_size = 50;
 							function appendRemaining(remaining){
+								// console.log('appendRemaining', remaining.length);
 								if(!remaining.length){
-									if(items.length === PAGE_SIZE) {
+									if(!fetch_all_at_once && items.length === PAGE_SIZE) {
 										loadFullListDemo(offset + PAGE_SIZE, accumulated);
 									}
 									else if(loading_indicator) {

@@ -398,6 +398,9 @@ select.full-width {
 .custom-option.custom-load-more{
 	font-style: italic;
 }
+.loading-indicator {
+	float: right;
+}
 .filter-container{
 	margin-top: var(--small-gap);
 }

@@ -6,7 +6,7 @@ if($uu->urls())
 	$l_url .= "/".$uu->urls();
 }
 
-$demo_full_list = isset($_GET['demo-full-list']);
+$demo_full_list = $_GET['demo-full-list'] ?? false;
 $custom_dropdown = isset($_GET['custom-dropdown']);
 
 ?><div id="body-container">
@@ -95,6 +95,9 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 							type='submit' 
 							value="Link to Object"
 						>
+						<?php if($demo_full_list): ?>
+							<div class="loading-indicator" hidden>Loading records . . .</div>
+						<?php endif; ?>
 					</div>
 				</div>
 			</form>
@@ -102,12 +105,15 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 		<script>
 			const demo_full_list = <?php echo json_encode($demo_full_list); ?>;
 			const custom_dropdown = <?php echo json_encode($custom_dropdown); ?>;
+			// console.log(demo_full_list);
 			/*
 			    filter
 			*/
 			let filter_btn = document.getElementsByClassName('filter_btn')[0];
 			let filter_input = document.getElementsByClassName('filter_input')[0];
 			let clear_input = document.getElementsByClassName('clear_btn')[0];
+			let loading_indicator = document.querySelector('.loading-indicator');
+			const PAGE_SIZE = 2000; // rows per page; sent to search-objects.php as &limit=
 
 			if(custom_dropdown) {
 				// --- A/B variant: div-based custom listbox instead of <select>/<option> ---
@@ -161,8 +167,8 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 					}
 					for(let item of items)
 						list.appendChild(buildRow(item));
-					if(items.length === 50){
-						search_offset = 50;
+					if(items.length === PAGE_SIZE){
+						search_offset = PAGE_SIZE;
 						appendLoadMoreRow();
 					}
 					list.hidden = false;
@@ -170,15 +176,15 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 
 				function loadMore(){
 					let term = filter_input.value.trim();
-					let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&offset=' + search_offset;
+					let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&offset=' + search_offset + '&limit=' + PAGE_SIZE;
 					fetch(url)
 						.then(res => res.json())
 						.then(items => {
 							removeLoadMoreRow();
 							for(let item of items)
 								list.appendChild(buildRow(item));
-							if(items.length === 50){
-								search_offset += 50;
+							if(items.length === PAGE_SIZE){
+								search_offset += PAGE_SIZE;
 								appendLoadMoreRow();
 							}
 						})
@@ -192,7 +198,7 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 						root.dataset.expanded = 'false';
 						return;
 					}
-					let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference);
+					let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&limit=' + PAGE_SIZE;
 					fetch(url)
 						.then(res => res.json())
 						.then(renderRows)
@@ -232,20 +238,43 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 				}
 
 				function loadFullListDemo(offset, accumulated){
-					let url = search_url + '?demo-full-list&reference=' + encodeURIComponent(reference) + '&offset=' + offset;
+					let url = search_url + '?demo-full-list&reference=' + encodeURIComponent(reference) + '&offset=' + offset + '&limit=' + PAGE_SIZE;
 					fetch(url)
 						.then(res => res.json())
 						.then(items => {
+							console.log('loading ' + (offset + 1) + ' - ' + (offset + PAGE_SIZE));
 							accumulated = accumulated.concat(items);
 							list.hidden = false;
+
+							if(demo_full_list == 2){
+								// demo-full-list=2: skip the pacing entirely and
+								// append the whole page in one go, to show how
+								// that behaves compared to appendChunkPaced
+								for(let item of items)
+									list.appendChild(buildRow(item));
+								if(items.length === PAGE_SIZE)
+									loadFullListDemo(offset + PAGE_SIZE, accumulated);
+								else if(loading_indicator){
+									console.log('full list loaded');
+									loading_indicator.hidden = true;
+								}
+								return;
+							}
+
 							// append in small paced chunks so each insertion
 							// lands on its own animation frame, instead of
-							// blocking the main thread with 50 at once
+							// blocking the main thread with a whole page at once
 							let chunk_size = 10;
 							function appendRemaining(remaining){
 								if(!remaining.length){
-									if(items.length === 50)
-										loadFullListDemo(offset + 50, accumulated);
+									if(items.length === PAGE_SIZE) {
+										loadFullListDemo(offset + PAGE_SIZE, accumulated);
+									}
+									else if(loading_indicator) {
+										console.log('full list loaded');
+										loading_indicator.hidden = true;
+									}
+										
 									return;
 								}
 								appendChunkPaced(remaining.slice(0, chunk_size), () => {
@@ -258,6 +287,7 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 				}
 
 				if(demo_full_list) {
+					if(loading_indicator) loading_indicator.hidden = false;
 					// wait until the current (placeholder) display has actually
 					// been painted before firing the first full-list request, so the
 					// demo shows the quick initial render separately from the
@@ -320,23 +350,23 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 				for(let item of items)
 					select.appendChild(buildOption(item));
 				select.options[0].selected = true;
-				if(items.length === 50){
-					search_offset = 50;
+				if(items.length === PAGE_SIZE){
+					search_offset = PAGE_SIZE;
 					appendLoadMore();
 				}
 			}
 
 			function loadMore(){
 				let term = filter_input.value.trim();
-				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&offset=' + search_offset;
+				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&offset=' + search_offset + '&limit=' + PAGE_SIZE;
 				fetch(url)
 					.then(res => res.json())
 					.then(items => {
 						removeLoadMore();
 						for(let item of items)
 							select.appendChild(buildOption(item));
-						if(items.length === 50){
-							search_offset += 50;
+						if(items.length === PAGE_SIZE){
+							search_offset += PAGE_SIZE;
 							appendLoadMore();
 						}
 					})
@@ -354,7 +384,7 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 					select.innerHTML = placeholder_html;
 					return;
 				}
-				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference);
+				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&limit=' + PAGE_SIZE;
 				fetch(url)
 					.then(res => res.json())
 					.then(renderOptions)
@@ -381,7 +411,8 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 			}
 
 			function loadFullListDemo(offset, accumulated){
-				let url = search_url + '?demo-full-list&reference=' + encodeURIComponent(reference) + '&offset=' + offset;
+				let url = search_url + '?demo-full-list&reference=' + encodeURIComponent(reference) + '&offset=' + offset + '&limit=' + PAGE_SIZE;
+				
 				fetch(url)
 					.then(res => res.json())
 					.then(items => {
@@ -389,26 +420,48 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 						let existing_placeholder = select.querySelector('option[value=""]');
 						if(existing_placeholder)
 							select.removeChild(existing_placeholder);
+
+						if(demo_full_list == 2){
+							// demo-full-list=2: skip the pacing entirely and
+							// append the whole page in one go, to show how
+							// that behaves compared to appendChunkPaced
+							for(let item of items)
+								select.appendChild(buildOption(item));
+							if(items.length === PAGE_SIZE)
+								loadFullListDemo(offset + PAGE_SIZE, accumulated);
+							else if(loading_indicator){
+								console.log('full list loaded');
+								loading_indicator.hidden = true;
+							}
+							return;
+						}
+
 						// append in small paced chunks so each insertion
 						// lands on its own animation frame, instead of
-						// blocking the main thread with 50 at once
+						// blocking the main thread with a whole page at once
 						let chunk_size = 10;
 						function appendRemaining(remaining){
 							if(!remaining.length){
-								if(items.length === 50)
-									loadFullListDemo(offset + 50, accumulated);
+								if(items.length === PAGE_SIZE)
+									loadFullListDemo(offset + PAGE_SIZE, accumulated);
+								else if(loading_indicator) {
+									console.log('full list loaded');
+									loading_indicator.hidden = true;
+								}
 								return;
 							}
 							appendChunkPaced(remaining.slice(0, chunk_size), () => {
 								appendRemaining(remaining.slice(chunk_size));
 							});
 						}
+						console.log('loaded: ' + (offset + 1) + ' - ' + (offset + items.length));
 						appendRemaining(items);
 					})
 					.catch(() => alert('Search failed, please try again.'));
 			}
 
 			if(demo_full_list) {
+				if(loading_indicator) loading_indicator.hidden = false;
 				// wait until the current (placeholder) option has actually
 				// been painted before firing the first full-list request, so the
 				// demo shows the quick initial render separately from the

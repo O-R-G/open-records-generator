@@ -115,6 +115,7 @@ if($uu->urls())
 
 			let search_offset = 0;
 			const LOAD_MORE = '__load_more__';
+			const PAGE_SIZE = 50; // rows per page; sent to search-objects.php as &limit=
 
 			function buildOption(item){
 				let opt = document.createElement('option');
@@ -151,23 +152,23 @@ if($uu->urls())
 				for(let item of items)
 					select.appendChild(buildOption(item));
 				select.options[0].selected = true;
-				if(items.length === 50){
-					search_offset = 50;
+				if(items.length === PAGE_SIZE){
+					search_offset = PAGE_SIZE;
 					appendLoadMore();
 				}
 			}
 
 			function loadMore(){
 				let term = filter_input.value.trim();
-				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&offset=' + search_offset;
+				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&offset=' + search_offset + '&limit=' + PAGE_SIZE;
 				fetch(url)
 					.then(res => res.json())
 					.then(items => {
 						removeLoadMore();
 						for(let item of items)
 							select.appendChild(buildOption(item));
-						if(items.length === 50){
-							search_offset += 50;
+						if(items.length === PAGE_SIZE){
+							search_offset += PAGE_SIZE;
 							appendLoadMore();
 						}
 					})
@@ -185,7 +186,7 @@ if($uu->urls())
 					select.innerHTML = placeholder_html;
 					return;
 				}
-				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference);
+				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&limit=' + PAGE_SIZE;
 				fetch(url)
 					.then(res => res.json())
 					.then(renderOptions)

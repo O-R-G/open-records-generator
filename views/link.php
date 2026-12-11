@@ -128,12 +128,15 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 				}
 
 				function loadFullListDemo(offset, accumulated){
+					// demo-full-list=1: paginate by PAGE_SIZE, render each page
+					//                    paced in chunks.
 					// demo-full-list=2: fetch every matching row in one unbounded
-					// request (limit=0, no pagination) instead of paginating by
-					// PAGE_SIZE; either way the rows are rendered the same paced
-					// way below, so this only changes how many requests it takes
-					// to pull everything from the database.
-					let fetch_all_at_once = demo_full_list == 2;
+					//                    request (limit=0, no pagination), still
+					//                    render paced in chunks.
+					// demo-full-list=3: same unbounded fetch as 2, but render
+					//                    the whole result in one shot, no pacing.
+					let fetch_all_at_once = demo_full_list == 2 || demo_full_list == 3;
+					let render_all_at_once = demo_full_list == 3;
 					let limit = fetch_all_at_once ? 0 : PAGE_SIZE;
 					let url = search_url + '?demo-full-list&reference=' + encodeURIComponent(reference) + '&offset=' + offset + '&limit=' + limit;
 					fetch(url)
@@ -142,6 +145,16 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 							console.log('loading ' + (offset + 1) + ' - ' + (offset + items.length));
 							accumulated = accumulated.concat(items);
 							beforeAppendPage();
+
+							if(render_all_at_once){
+								for(let item of items)
+									appendItem(item);
+								if(loading_indicator){
+									console.log('full list loaded');
+									loading_indicator.hidden = true;
+								}
+								return;
+							}
 
 							// append in small paced chunks so each insertion
 							// lands on its own animation frame, instead of

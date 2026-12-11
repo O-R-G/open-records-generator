@@ -349,6 +349,55 @@ select.full-width {
 .select-container select{
 	width: 100%;
 }
+.custom-select{
+	width: 100%;
+	position: relative;
+}
+.custom-select-display{
+	width: 100%;
+	box-sizing: border-box;
+	padding: 4px 6px;
+	border: 1px solid #CCC;
+	background-color: #fff;
+	cursor: default;
+	height: 26px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.custom-select-options{
+	width: 100%;
+	box-sizing: border-box;
+	max-height: 200px;
+	overflow-y: auto;
+	border: 1px solid #CCC;
+	border-top: none;
+	background-color: #fff;
+	position: absolute;
+	top: 30px;
+	left: 0px;
+	display: none;
+}
+.custom-select[data-expanded="true"] .custom-select-options{
+	display: block;
+}
+.custom-option{
+	padding: 4px 6px;
+	cursor: pointer;
+}
+.custom-option:hover{
+	background-color: #eee;
+}
+.custom-option.disabled{
+	color: #AAA;
+	cursor: default;
+}
+.custom-option.disabled:hover{
+	background-color: transparent;
+}
+.custom-option.custom-load-more{
+	font-style: italic;
+}
 .filter-container{
 	margin-top: var(--small-gap);
 }

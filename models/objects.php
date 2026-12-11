@@ -358,9 +358,14 @@ class Objects extends Model
 	// 	}
     //     return $items;
 	// }
-	public function traverse_recursive($root, $reference=false, $excludes = array()){
+	// $search: when non-empty, only rows whose name1 matches are returned
+	//          (the full tree is still walked internally, to keep correct
+	//          indent/path/role for whichever rows match)
+	// $limit: when > 0, caps the number of rows returned
+	// $offset: when > 0, skips this many matching rows (only applied if $limit > 0)
+	public function traverse_recursive($root, $reference=false, $excludes = array(), $search = '', $limit = 0, $offset = 0, $clean_name = true){
 		global $db;
-		
+
 		$reference = $reference ? $reference : $root;
 		$id = $root;
 		$tab = '&nbsp;&nbsp;&nbsp;';
@@ -379,10 +384,19 @@ class Objects extends Model
 			UNION ALL
 			SELECT wires.toid, objects.name1, CONCAT( cte.indent, '$tab' ), CONCAT( cte.path_string, ' > ', objects.name1 ), CONCAT( cte.path, ',', objects.id ), $role_command, $excludes_command FROM cte INNER JOIN wires ON cte.toid = wires.fromid INNER JOIN objects ON wires.toid = objects.id AND wires.active = '1' AND objects.active = '1'
 		)
-		SELECT * FROM cte ORDER BY `path_string`";
+		SELECT * FROM cte";
+		if($search !== '')
+			$sql .= " WHERE name1 LIKE '%" . $db->real_escape_string($search) . "%'";
+		$sql .= " ORDER BY `path_string`";
+		if($limit > 0) {
+			$sql .= " LIMIT " . (int)$limit;
+			if($offset > 0)
+				$sql .= " OFFSET " . (int)$offset;
+		}
 		$items = array();
 		$res = $db->query($sql);
 		while($obj = $res->fetch_assoc()){
+			if($clean_name) $obj['name1'] = strip_tags($obj['name1']);
 			$obj['path'] = explode(',', $obj['path']);
 			$items[] = $obj;
 		}

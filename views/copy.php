@@ -64,21 +64,9 @@ if($uu->urls())
 			>
 				<div class="form">
 					<div class="select-container">
-						<select name='wires_toid'><?
-							$all_items = $oo->traverse_recursive(0, $uu->id);
-							
-							foreach($all_items as $itm)
-							{
-								$i = $itm['path'];
-								$m = end($i);
-								$role = $itm['role'];
-								$name = $display_id ? $itm['indent'] . '['.$itm['toid'].'] ' . $itm['name1'] : $itm['indent'] . $itm['name1'];
-									
-							?><option value="<? echo $m; ?>" data-family-role="<?php echo $role; ?>"><?
-								echo $name;
-							?></option><?
-							}
-						?></select>
+						<select name='wires_toid' data-reference="<? echo $uu->id; ?>" data-search-url="<? echo $admin_path; ?>ajax/search-objects.php" data-display-id="<? echo $display_id ? '1' : ''; ?>">
+							<option value="" disabled selected>Type to search&hellip;</option>
+						</select>
 						<div class = 'filter-container'>
 							<input class = 'filter_input' type = '' placeholder = 'Filter by keywords'><a href = '#null' class = 'filter_btn'>FILTER...</a><a href = '#null' class = 'clear_btn'>CLEAR...</a>
 						</div>
@@ -117,39 +105,103 @@ if($uu->urls())
 			    filter 
 			*/
 			let filter_btn = document.getElementsByClassName('filter_btn')[0];
-			let options = document.querySelectorAll('.select-container option');
 			let filter_input = document.getElementsByClassName('filter_input')[0];
 			let clear_input = document.getElementsByClassName('clear_btn')[0];
 			let select = document.querySelector('.select-container > select');
-			let full_options = select.innerHTML;
-			// let isDeepInput = document.querySelector('input[name="isDeep"]');
-			// console.log(isDeepInput);
+			let placeholder_html = select.innerHTML;
+			let search_url = select.dataset.searchUrl;
+			let reference = select.dataset.reference;
+			let display_id = !!select.dataset.displayId;
 
-			filter_btn.addEventListener('click', function(){
-				let hasFound = false;
-				let filter = filter_input.value.toUpperCase();
-				select.innerHTML = full_options;
-				options = document.querySelectorAll('.select-container option');
-				for (let i = 0; i < options.length; i++) {
-					let txtValue = options[i].textContent || options[i].innerText;
-					if (txtValue.toUpperCase().indexOf(filter) > -1) {
-						if( !hasFound ){
-							hasFound = true;
-							options[i].setAttribute('selected', 'selected');
-						}
-					} else {
-						// display block/none won't work for <option> in safari
-						select.removeChild(options[i]);
-					}
+			let search_offset = 0;
+			const LOAD_MORE = '__load_more__';
+
+			function buildOption(item){
+				let opt = document.createElement('option');
+				opt.value = item.id;
+				opt.dataset.familyRole = item.role;
+				opt.textContent = item.indent + (display_id ? '[' + item.id + '] ' : '') + item.name;
+				return opt;
+			}
+
+			function appendLoadMore(){
+				let opt = document.createElement('option');
+				opt.value = LOAD_MORE;
+				opt.textContent = 'Load more…';
+				select.appendChild(opt);
+			}
+
+			function removeLoadMore(){
+				let existing = select.querySelector('option[value="' + LOAD_MORE + '"]');
+				if(existing)
+					select.removeChild(existing);
+			}
+
+			function renderOptions(items){
+				select.innerHTML = '';
+				search_offset = 0;
+				if(!items.length){
+					let opt = document.createElement('option');
+					opt.disabled = true;
+					opt.selected = true;
+					opt.textContent = 'No results found';
+					select.appendChild(opt);
+					return;
 				}
-				if(!hasFound){
-					alert('no results found');
-					select.innerHTML = full_options;
+				for(let item of items)
+					select.appendChild(buildOption(item));
+				select.options[0].selected = true;
+				if(items.length === 50){
+					search_offset = 50;
+					appendLoadMore();
+				}
+			}
+
+			function loadMore(){
+				let term = filter_input.value.trim();
+				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&offset=' + search_offset;
+				fetch(url)
+					.then(res => res.json())
+					.then(items => {
+						removeLoadMore();
+						for(let item of items)
+							select.appendChild(buildOption(item));
+						if(items.length === 50){
+							search_offset += 50;
+							appendLoadMore();
+						}
+					})
+					.catch(() => alert('Search failed, please try again.'));
+			}
+
+			select.addEventListener('change', function(){
+				if(select.value === LOAD_MORE)
+					loadMore();
+			});
+
+			function search(){
+				let term = filter_input.value.trim();
+				if(!term){
+					select.innerHTML = placeholder_html;
+					return;
+				}
+				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference);
+				fetch(url)
+					.then(res => res.json())
+					.then(renderOptions)
+					.catch(() => alert('Search failed, please try again.'));
+			}
+
+			filter_btn.addEventListener('click', search);
+			filter_input.addEventListener('keydown', function(e){
+				if(e.key === 'Enter'){
+					e.preventDefault();
+					search();
 				}
 			});
 			clear_input.addEventListener('click', function(){
 				filter_input.value = '';
-				select.innerHTML = full_options;
+				select.innerHTML = placeholder_html;
 			});
 
 			// isDeepInput.onchange = ()=>{

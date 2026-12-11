@@ -148,7 +148,8 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 							// blocking the main thread with a whole page at once
 							let chunk_size = 50;
 							function appendRemaining(remaining){
-								// console.log('appendRemaining', remaining.length);
+								if(demo_full_list == 2)
+									console.log('appendRemaining', remaining.length);
 								if(!remaining.length){
 									if(!fetch_all_at_once && items.length === PAGE_SIZE) {
 										loadFullListDemo(offset + PAGE_SIZE, accumulated);

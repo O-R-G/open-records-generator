@@ -5,7 +5,8 @@ if($uu->urls())
 {
 	$l_url .= "/".$uu->urls();
 }
-
+if($display_id)
+	$l_url .= '?display-id=1';
 
 ?><div id="body-container">
 	<div id="body"><?php

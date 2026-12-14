@@ -15,6 +15,11 @@ foreach($all_paths_raw as $p)
     $all_paths[] = $p['path'];
 $l = 0; // is this declaration necessary?
 $is_linked = false;
+
+$form_url = $admin_path.'delete/'.$uu->urls();
+if($display_id)
+	$form_url .= '?display-id=1';
+
 foreach($all_paths as $p) 
 {
 	if(end($p) == $uu->id)
@@ -33,30 +38,9 @@ foreach($all_paths as $p)
 if(!isset($dep_paths)) $dep_paths = array();
 ?><div id="body-container">
 	<div id="body" class="centre"><?
-	// TODO: this code is duplicated in 
-	// + add.php 
-	// + browse.php
-	// + edit.php
-	// + link.php
 	// ancestors
 	require_once(__DIR__ . '/includes/ancestors.php');
 	echo renderAncestors($uu->ids);
-	/*
-	$a_url = $admin_path."browse";
-	for($i = 0; $i < count($uu->ids)-1; $i++)
-	{
-		$a = $uu->ids[$i];
-		$ancestor = $oo->get($a);
-		$a_url.= "/".$ancestor["url"];
-		?><div class="ancestor">
-			<a href="<? echo $a_url; ?>"><? echo $ancestor["name1"]; ?></a>
-		</div><?
-	}
-	*/
-	// END TODO
-
-	// display form
-	// if(isset($rr->action) && strtolower($rr->action) != "delete") 
 	if($rr->action != "delete")
 	{
 		// if this object does not exist elsewhere in the tree,
@@ -132,7 +116,7 @@ if(!isset($dep_paths)) $dep_paths = array();
 			}
 		?><form
 				id="delete-form"
-				action="<? echo $admin_path.'delete/'.$uu->urls(); ?>" 
+				action="<? echo $form_url; ?>" 
 				method="post"
 			>
 				<div class="button-container">

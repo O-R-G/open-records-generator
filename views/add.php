@@ -159,16 +159,19 @@ function insert_object(&$new, $siblings)
 		// process form
 		else
 		{
+			// rank belongs to the wire linking the new object to this
+			// parent, not to the object itself
+			$object_vars = array_values(array_diff($vars, array("rank")));
 			$f = array();
 			// objects
-			foreach($vars as $var)
+			foreach($object_vars as $var)
 				$f[$var] = addslashes($rr->$var);
 			$siblings = $oo->children_ids($uu->id);
 			$toid = insert_object($f, $siblings);
 			if($toid)
 			{
 				// wires
-				$ww->create_wire($uu->id, $toid);
+				$ww->create_wire($uu->id, $toid, $rr->rank);
 				// media
 				process_media($toid);
 				if(isset($post_processing_script_paths) && is_array($post_processing_script_paths)) {

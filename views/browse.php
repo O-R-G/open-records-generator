@@ -42,7 +42,7 @@
 							"wires.active = 1",
 							"wires.toid = objects.id",
 							"objects.active = '1'");
-			$order 	= array("objects.begin DESC", "objects.rank", "objects.name1", "objects.end");
+			$order 	= array("objects.begin DESC", "COALESCE(wires.rank, objects.rank)", "objects.name1", "objects.end");
 	    	$children = $oo->get_all($fields, $tables, $where, $order);
 
 		}
@@ -54,7 +54,7 @@
 							"wires.active = 1",
 							"wires.toid = objects.id",
 							"objects.active = '1'");
-			$order 	= array("objects.name1", "objects.rank", "objects.begin", "objects.end");
+			$order 	= array("objects.name1", "COALESCE(wires.rank, objects.rank)", "objects.begin", "objects.end");
 	    	$children = $oo->get_all($fields, $tables, $where, $order);
 		}
 		else

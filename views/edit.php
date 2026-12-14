@@ -1,6 +1,13 @@
 <?
 $browse_url = $admin_path.'browse/'.$uu->urls();
 
+// the wire connecting this object to its current parent context (the
+// path this edit page was reached through). rank is edited per-link now,
+// via this wire, rather than globally on the object; objects.rank remains
+// in the db as a fallback for links that don't have their own rank set.
+$parent_id = ($uu->ids && count($uu->ids) >= 2) ? $uu->ids[count($uu->ids)-2] : 0;
+$wire = $uu->id ? $ww->get_wire($parent_id, $uu->id) : NULL;
+
 $urlIsValid = true;
 // return false if object not updated,
 // else, return true
@@ -584,7 +591,22 @@ if ($rr->action != "update" && $uu->id)
 				?><div class="field">
 					<div class="field-name"><?php echo $var_info["label"][$var]; ?></div>
 					<div><?
-						if($var_info["input-type"][$var] == "textarea")
+						if($var == "rank")
+						{
+						// rank is specific to the wire linking this object to its
+						// current parent, not the object itself
+						$rank = ($wire && $wire["rank"] !== NULL) ? $wire["rank"] : ($item[$var] ? $item[$var] : '');
+						?><input name='rank'
+								type='text'
+								value='<?php echo $rank ? htmlspecialchars($rank, ENT_QUOTES) : ""; ?>'
+								onclick="hideToolBars(); resetViews('', default_editor_mode);"
+								<?php if ($user == 'guest' || !$wire): ?>
+									disabled = "disabled"
+								<?php endif; ?>
+								form="edit-form"
+						><?
+						}
+						elseif($var_info["input-type"][$var] == "textarea")
 						{
 
                         // ** start experimental minimal wysiwig toolbar **
@@ -902,16 +924,31 @@ if ($rr->action != "update" && $uu->id)
 // basically the same as what is happening in add.php
 else
 {
+	// rank is edited per-link (on the wire to the current parent),
+	// not as an object field, so it's excluded from the generic object vars
+	$object_vars = array_values(array_diff($vars, array("rank")));
+
 	$new = array();
 	// objects
-	foreach($vars as $var)
+	foreach($object_vars as $var)
 	{
 		$new[$var] = addslashes($rr->$var);
 		$item[$var] = empty($item[$var]) ? 'NULL' : addslashes($item[$var]);
 	}
 	// die();
 	$siblings = $oo->siblings($uu->id);
-	$updated = update_object($item, $new, $siblings, $vars);
+	$updated = update_object($item, $new, $siblings, $object_vars);
+
+	// update rank on the wire connecting this object to its current parent
+	if($wire)
+	{
+		$rank = addslashes($rr->rank);
+		if($wire["rank"] != $rank)
+		{
+			$ww->update_rank($wire["id"], $rank);
+			$updated = true;
+		}
+	}
 
 	// process new media
 	$updated = (process_media($uu->id) || $updated);

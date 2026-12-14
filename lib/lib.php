@@ -1,5 +1,22 @@
-<?
+<?php
 /* miscellaneous functions */
+
+// extensions permitted for uploaded media (lowercase, no leading dot).
+// anything not in this list is rejected by process_media(), so an
+// upload can never land in media/ with an extension a web server
+// would hand off to a script interpreter (.php, .cgi, etc).
+$allowed_upload_extensions = array(
+	// images
+	'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'tif', 'tiff', 'avif', 'bmp', 'ico',
+	// documents
+	'pdf', 'doc', 'docx', 'txt', 'rtf', 'csv', 'xls', 'xlsx', 'ppt', 'pptx',
+	// video
+	'mp4', 'mov', 'webm', 'avi',
+	// audio
+	'mp3', 'wav', 'ogg', 'm4a',
+	// misc formats seen in production media libraries
+	'eps', 'stl', 'skp', 'icns', 'css'
+);
 
 function slug($name = "untitled")
 {
@@ -140,6 +157,7 @@ function process_media($toid)
 	global $resize_root;
 	global $resize_scale;
 	global $media_root;
+	global $allowed_upload_extensions;
 
 	$m_rows = $mm->num_rows();
 	$m_old = $m_rows;
@@ -151,6 +169,11 @@ function process_media($toid)
 			$m_name = $_FILES["uploads"]["name"][$key];
             $temp = explode(".", $m_name);
 			$m_type = strtolower(end($temp));
+
+			// reject any extension not on the allowlist, so an upload
+			// can never be stored (or served) as a script
+			if(!in_array($m_type, $allowed_upload_extensions, true))
+				continue;
 
 			// add to db's image list
 			$m_arr["type"] = "'".$m_type."'";

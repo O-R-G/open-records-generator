@@ -31,37 +31,26 @@ $db = db_connect($user);
 $oo = new Objects();
 
 $term = isset($_GET['term']) ? trim($_GET['term']) : '';
-$demo_full_list = isset($_GET['demo-full-list']);
 $offset = isset($_GET['offset']) ? trim($_GET['offset']) : 0;
 $limit = isset($_GET['limit']) && is_numeric($_GET['limit']) ? (int)$_GET['limit'] : 50;
 $reference = isset($_GET['reference']) && is_numeric($_GET['reference']) ? (int)$_GET['reference'] : 0;
-
 $results = array();
 
 if($term !== '')
 {
+	$added = [];
 	$items = $oo->traverse_recursive(0, $reference, array(), $term, $limit, $offset);
 	foreach($items as $i)
 	{
+		$id = (int)$i['toid'];
+		if(in_array($id, $added)) continue;
 		$results[] = array(
-			'id' => (int)$i['toid'],
+			'id' => $id,
 			'name' => $i['name1'],
 			'indent' => html_entity_decode($i['indent']),
 			'role' => $i['role']
 		);
-	}
-} else if($demo_full_list) {
-	$items = $oo->traverse_recursive(0, $reference, array(), $term, $limit, $offset);
-	foreach($items as $key => $i)
-	{
-		$datetime = $key === 0 ? date('Y-m-d H:i:s') : '';
-		$results[] = array(
-			'id' => (int)$i['toid'],
-			'name' => $i['name1'],
-			'indent' => html_entity_decode($i['indent']),
-			'role' => $i['role'],
-			'time' => $datetime
-		);
+		$added[] = $id;
 	}
 }
 

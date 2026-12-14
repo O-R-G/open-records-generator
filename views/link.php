@@ -9,18 +9,9 @@ if($uu->urls())
 
 ?><div id="body-container">
 	<div id="body"><?php
-	$a_url = $admin_path."browse";
-	for($i = 0; $i < count($uu->ids)-1; $i++)
-	{
-		$a = $uu->ids[$i];
-		$ancestor = $oo->get($a);
-		$a_url.= "/".$ancestor["url"];
-		?><div class="ancestor">
-			<a href="<? echo $a_url; ?>"><? echo $ancestor["name1"]; ?></a>
-		</div><?
-	}
-	// END TODO
-	
+	require_once(__DIR__ . '/includes/ancestors.php');
+	echo renderAncestors($uu->ids);
+
 		// this code is duplicated in:
 		// + link.php
 		// + add.php
@@ -79,15 +70,25 @@ if($uu->urls())
 				</div>
 			</form>
 		</div>
+		<script src="<?php echo $admin_path; ?>static/js/object-search-select.js"></script>
 		<script>
-			/*
-			    filter
-			*/
-			let filter_btn = document.getElementsByClassName('filter_btn')[0];
-			let filter_input = document.getElementsByClassName('filter_input')[0];
-			let clear_input = document.getElementsByClassName('clear_btn')[0];
 			let loading_indicator = document.querySelector('.loading-indicator');
-			const PAGE_SIZE = 2000; // rows per page; sent to search-objects.php as &limit=
+			const display_id = <?php echo json_encode($display_id); ?>;
+			function buildOption(item){
+				let opt = document.createElement('option');
+				opt.value = item.id;
+				let content = item.indent + item.name;
+				if( display_id ) content = `[${item.id}] ${content}`; 
+				opt.textContent = content;
+				if(item.role)
+					opt.disabled = true;
+				return opt;
+			}
+
+			let search_ctx = initObjectSearchSelect({
+				pageSize: 2000,
+				buildOption: buildOption
+			});
 
 			// shared by both A/B variants: fetches + paginates the full list for the
 			// demo-full-list demo. appendItem/beforeAppendPage are supplied per-variant
@@ -109,7 +110,7 @@ if($uu->urls())
 					//                    render paced in chunks.
 					// demo-full-list=3: same unbounded fetch as 2, but render
 					//                    the whole result in one shot, no pacing.
-					let limit = PAGE_SIZE;
+					let limit = search_ctx.pageSize;
 					let url = search_url + '?demo-full-list&reference=' + encodeURIComponent(reference) + '&offset=' + offset + '&limit=' + limit;
 					fetch(url)
 						.then(res => res.json())
@@ -123,8 +124,8 @@ if($uu->urls())
 							let chunk_size = 50;
 							function appendRemaining(remaining){
 								if(!remaining.length){
-									if(items.length === PAGE_SIZE) {
-										loadFullListDemo(offset + PAGE_SIZE, accumulated);
+									if(items.length === search_ctx.pageSize) {
+										loadFullListDemo(offset + search_ctx.pageSize, accumulated);
 									}
 									else if(loading_indicator) {
 										console.log('full list loaded');
@@ -146,131 +147,16 @@ if($uu->urls())
 				return loadFullListDemo;
 			}
 
-			
-			let select = document.querySelector('.select-container > select');
-			let placeholder_html = select.innerHTML;
-			let search_url = select.dataset.searchUrl;
-			let reference = select.dataset.reference;
-
-			let search_offset = 0;
-			const LOAD_MORE = '__load_more__';
-
-			function buildOption(item){
-				let opt = document.createElement('option');
-				opt.value = item.id;
-				opt.textContent = item.indent + item.name;
-				if(item.role)
-					opt.disabled = true;
-				return opt;
-			}
-
-			function appendLoadMore(){
-				let opt = document.createElement('option');
-				opt.value = LOAD_MORE;
-				opt.textContent = 'Load more…';
-				select.appendChild(opt);
-			}
-
-			function removeLoadMore(){
-				let existing = select.querySelector('option[value="' + LOAD_MORE + '"]');
-				if(existing)
-					select.removeChild(existing);
-			}
-
-			function renderOptions(items, resetting = true){
-				if(resetting) {
-					select.innerHTML = '';
-					search_offset = 0;
-				} else {
-					let existing_placeholder = select.querySelector('option[value=""]');
-					if(existing_placeholder)
-						select.removeChild(existing_placeholder);
-				}
-
-				if(!items.length){
-					let opt = document.createElement('option');
-					opt.disabled = true;
-					opt.selected = true;
-					opt.textContent = 'No results found';
-					select.appendChild(opt);
-					return;
-				}
-				for(let item of items)
-					select.appendChild(buildOption(item));
-				select.options[0].selected = true;
-				if(items.length === PAGE_SIZE){
-					search_offset = PAGE_SIZE;
-					appendLoadMore();
-				}
-			}
-
-			function loadMore(){
-				let term = filter_input.value.trim();
-				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&offset=' + search_offset + '&limit=' + PAGE_SIZE;
-				fetch(url)
-					.then(res => res.json())
-					.then(items => {
-						removeLoadMore();
-						for(let item of items)
-							select.appendChild(buildOption(item));
-						if(items.length === PAGE_SIZE){
-							search_offset += PAGE_SIZE;
-							appendLoadMore();
-						}
-					})
-					.catch(() => alert('Search failed, please try again.'));
-			}
-
-			select.addEventListener('change', function(){
-				if(select.value === LOAD_MORE)
-					loadMore();
-			});
-
-			function search(){
-				let term = filter_input.value.trim();
-				if(!term){
-					select.innerHTML = placeholder_html;
-					return;
-				}
-				let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&limit=' + PAGE_SIZE;
-				fetch(url)
-					.then(res => res.json())
-					.then(renderOptions)
-					.catch(() => alert('Search failed, please try again.'));
-			}
-
-			filter_btn.addEventListener('click', search);
-			filter_input.addEventListener('keydown', function(e){
-				if(e.key === 'Enter'){
-					e.preventDefault();
-					search();
-				}
-			});
-			clear_input.addEventListener('click', function(){
-				filter_input.value = '';
-				select.innerHTML = placeholder_html;
-			});
 			let loadFullListDemo = makeLoadFullListDemo(
-				search_url,
-				reference,
-				function(item){ select.appendChild(buildOption(item)); },
+				search_ctx.searchUrl,
+				search_ctx.reference,
+				function(item){ search_ctx.select.appendChild(buildOption(item)); },
 				function(){
-					let existing_placeholder = select.querySelector('option[value=""]');
+					let existing_placeholder = search_ctx.select.querySelector('option[value=""]');
 					if(existing_placeholder)
-						select.removeChild(existing_placeholder);
+						search_ctx.select.removeChild(existing_placeholder);
 				}
 			);
-
-			if(demo_full_list) {
-				if(loading_indicator) loading_indicator.hidden = false;
-				// wait until the current (placeholder) option has actually
-				// been painted before firing the first full-list request, so the
-				// demo shows the quick initial render separately from the
-				// ajax population that follows it
-				requestAnimationFrame(() => requestAnimationFrame(() => {
-					loadFullListDemo(0, []);
-				}));
-			}
 		</script>
 	<? 
 	} 

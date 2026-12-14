@@ -6,17 +6,9 @@ if($uu->urls())
 	$l_url .= "/".$uu->urls();
 }
 
-$demo_full_list = $_GET['demo-full-list'] ?? false;
-$custom_dropdown = isset($_GET['custom-dropdown']);
 
 ?><div id="body-container">
 	<div id="body"><?php
-	// TODO: this code is duplicated in 
-	// + add.php 
-	// + browse.php
-	// + edit.php
-	// + link.php
-	// ancestors
 	$a_url = $admin_path."browse";
 	for($i = 0; $i < count($uu->ids)-1; $i++)
 	{
@@ -57,22 +49,10 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 			>	
 
 				<div class="form">
-					<div class="select-container"><?
-						if($custom_dropdown)
-						{
-						?><div class="custom-select" data-expanded="false" data-reference="<? echo $uu->id; ?>" data-search-url="<? echo $admin_path; ?>ajax/search-objects.php">
-							<div class="custom-select-display" tabindex="0">Type to search&hellip;</div>
-							<div class="custom-select-options" role="listbox" hidden></div>
-							<input type="hidden" name="wires_toid[]" class="custom-select-value">
-						</div><?
-						}
-						else
-						{
-						?><select name='wires_toid[]' data-reference="<? echo $uu->id; ?>" data-search-url="<? echo $admin_path; ?>ajax/search-objects.php">
+					<div class="select-container">
+						<select name='wires_toid[]' data-reference="<? echo $uu->id; ?>" data-search-url="<? echo $admin_path; ?>ajax/search-objects.php">
 							<option value="" disabled selected>Type to search . . .</option>
-						</select><?
-						}
-						?>
+						</select>
 						<div class = 'filter-container'>
 							<input class = 'filter_input' type = '' placeholder = 'Filter by keywords'><a href = '#null' class = 'filter_btn'>FILTER...</a><a href = '#null' class = 'clear_btn'>CLEAR...</a>
 						</div>
@@ -95,17 +75,11 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 							type='submit' 
 							value="Link to Object"
 						>
-						<?php if($demo_full_list): ?>
-							<div class="loading-indicator" hidden>Loading records . . .</div>
-						<?php endif; ?>
 					</div>
 				</div>
 			</form>
 		</div>
 		<script>
-			const demo_full_list = <?php echo json_encode($demo_full_list); ?>;
-			const custom_dropdown = <?php echo json_encode($custom_dropdown); ?>;
-			// console.log(demo_full_list);
 			/*
 			    filter
 			*/
@@ -135,36 +109,21 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 					//                    render paced in chunks.
 					// demo-full-list=3: same unbounded fetch as 2, but render
 					//                    the whole result in one shot, no pacing.
-					let fetch_all_at_once = demo_full_list == 2 || demo_full_list == 3;
-					let render_all_at_once = demo_full_list == 3;
-					let limit = fetch_all_at_once ? 0 : PAGE_SIZE;
+					let limit = PAGE_SIZE;
 					let url = search_url + '?demo-full-list&reference=' + encodeURIComponent(reference) + '&offset=' + offset + '&limit=' + limit;
 					fetch(url)
 						.then(res => res.json())
 						.then(items => {
-							console.log('loading ' + (offset + 1) + ' - ' + (offset + items.length));
 							accumulated = accumulated.concat(items);
 							beforeAppendPage();
-
-							if(render_all_at_once){
-								for(let item of items)
-									appendItem(item);
-								if(loading_indicator){
-									console.log('full list loaded');
-									loading_indicator.hidden = true;
-								}
-								return;
-							}
 
 							// append in small paced chunks so each insertion
 							// lands on its own animation frame, instead of
 							// blocking the main thread with a whole page at once
 							let chunk_size = 50;
 							function appendRemaining(remaining){
-								if(demo_full_list == 2)
-									console.log('appendRemaining', remaining.length);
 								if(!remaining.length){
-									if(!fetch_all_at_once && items.length === PAGE_SIZE) {
+									if(items.length === PAGE_SIZE) {
 										loadFullListDemo(offset + PAGE_SIZE, accumulated);
 									}
 									else if(loading_indicator) {
@@ -187,140 +146,7 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 				return loadFullListDemo;
 			}
 
-			if(custom_dropdown) {
-				// --- A/B variant: div-based custom listbox instead of <select>/<option> ---
-				let root = document.querySelector('.custom-select');
-				let display = root.querySelector('.custom-select-display');
-				let list = root.querySelector('.custom-select-options');
-				let hidden_value = root.querySelector('.custom-select-value');
-				let search_url = root.dataset.searchUrl;
-				let reference = root.dataset.reference;
-				let search_offset = 0;
-
-				function buildRow(item){
-					let row = document.createElement('div');
-					row.setAttribute('role', 'option');
-					row.className = 'custom-option' + (item.role ? ' disabled' : '');
-					row.textContent = item.indent + item.name;
-					if(!item.role){
-						row.addEventListener('click', function(){
-							hidden_value.value = item.id;
-							display.textContent = item.indent + item.name;
-							root.dataset.expanded = 'false';
-						});
-					}
-					return row;
-				}
-
-				function appendLoadMoreRow(){
-					let row = document.createElement('div');
-					row.className = 'custom-option custom-load-more';
-					row.textContent = 'Load more…';
-					row.addEventListener('click', loadMore);
-					list.appendChild(row);
-				}
-
-				function removeLoadMoreRow(){
-					let existing = list.querySelector('.custom-load-more');
-					if(existing)
-						list.removeChild(existing);
-				}
-
-				function renderRows(items){
-					list.innerHTML = '';
-					search_offset = 0;
-					if(!items.length){
-						let row = document.createElement('div');
-						row.className = 'custom-option';
-						row.textContent = 'No results found';
-						list.appendChild(row);
-						list.hidden = false;
-						return;
-					}
-					for(let item of items)
-						list.appendChild(buildRow(item));
-					if(items.length === PAGE_SIZE){
-						search_offset = PAGE_SIZE;
-						appendLoadMoreRow();
-					}
-					list.hidden = false;
-				}
-
-				function loadMore(){
-					let term = filter_input.value.trim();
-					let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&offset=' + search_offset + '&limit=' + PAGE_SIZE;
-					fetch(url)
-						.then(res => res.json())
-						.then(items => {
-							removeLoadMoreRow();
-							for(let item of items)
-								list.appendChild(buildRow(item));
-							if(items.length === PAGE_SIZE){
-								search_offset += PAGE_SIZE;
-								appendLoadMoreRow();
-							}
-						})
-						.catch(() => alert('Search failed, please try again.'));
-				}
-
-				function search(){
-					let term = filter_input.value.trim();
-					if(!term){
-						list.innerHTML = '';
-						root.dataset.expanded = 'false';
-						return;
-					}
-					let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&limit=' + PAGE_SIZE;
-					fetch(url)
-						.then(res => res.json())
-						.then(renderRows)
-						.catch(() => alert('Search failed, please try again.'));
-				}
-
-				filter_btn.addEventListener('click', search);
-				filter_input.addEventListener('keydown', function(e){
-					if(e.key === 'Enter'){
-						e.preventDefault();
-						search();
-					}
-				});
-				clear_input.addEventListener('click', function(){
-					filter_input.value = '';
-					list.innerHTML = '';
-					list.hidden = true;
-					hidden_value.value = '';
-					display.textContent = 'Type to search…';
-				});
-				// clicking outside the listbox closes it, same as a native select's popup
-				document.addEventListener('click', function(e){
-					if(!root.contains(e.target))
-						root.dataset.expanded = 'false';
-				});
-				display.addEventListener('click', function(e){
-					console.log('click');
-					root.dataset.expanded = root.dataset.expanded == true ? 'false' : 'true';
-				});
-
-				let loadFullListDemo = makeLoadFullListDemo(
-					search_url,
-					reference,
-					function(item){ list.appendChild(buildRow(item)); },
-					function(){ list.hidden = false; }
-				);
-
-				if(demo_full_list) {
-					if(loading_indicator) loading_indicator.hidden = false;
-					// wait until the current (placeholder) display has actually
-					// been painted before firing the first full-list request, so the
-					// demo shows the quick initial render separately from the
-					// ajax population that follows it
-					requestAnimationFrame(() => requestAnimationFrame(() => {
-						loadFullListDemo(0, []);
-					}));
-				}
-
-			} else {
-			// --- control variant: native <select>/<option>, unchanged ---
+			
 			let select = document.querySelector('.select-container > select');
 			let placeholder_html = select.innerHTML;
 			let search_url = select.dataset.searchUrl;
@@ -445,8 +271,6 @@ $custom_dropdown = isset($_GET['custom-dropdown']);
 					loadFullListDemo(0, []);
 				}));
 			}
-
-			} // end native <select> variant
 		</script>
 	<? 
 	} 

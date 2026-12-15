@@ -54,7 +54,7 @@ if($display_id)
 				<div class="form">
 					<div class="select-container">
 						<select name='wires_toid' data-reference="<? echo $uu->id; ?>" data-search-url="<? echo $admin_path; ?>ajax/search-objects.php" data-display-id="<? echo $display_id ? '1' : ''; ?>">
-							<option value="" disabled selected>Type to search&hellip;</option>
+							<option value="" disabled selected>Type to search . . .</option>
 						</select>
 						<div class = 'filter-container'>
 							<input class = 'filter_input' type = '' placeholder = 'Filter by keywords'><a href = '#null' class = 'filter_btn'>FILTER...</a><a href = '#null' class = 'clear_btn'>CLEAR...</a>

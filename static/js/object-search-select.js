@@ -81,12 +81,22 @@ function initObjectSearchSelect(options){
 			loadMore();
 	});
 
+	function showSearching(){
+		select.innerHTML = '';
+		let opt = document.createElement('option');
+		opt.disabled = true;
+		opt.selected = true;
+		opt.textContent = 'Searching . . .';
+		select.appendChild(opt);
+	}
+
 	function search(){
 		let term = filter_input.value.trim();
 		if(!term){
 			select.innerHTML = placeholder_html;
 			return;
 		}
+		showSearching();
 		let url = search_url + '?term=' + encodeURIComponent(term) + '&reference=' + encodeURIComponent(reference) + '&limit=' + pageSize;
 		fetch(url)
 			.then(res => res.json())
